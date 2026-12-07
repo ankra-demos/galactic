@@ -1,0 +1,10 @@
+# Checkov settings for the Ankra scan step.
+#
+# Checkov's kustomize runner crashes on this repository's many kustomize trees
+# (a BrokenPipeError from its multiprocessing manager) and then never exits, so
+# the scan step hung until its 30-minute budget ran out (pipeline run #6).
+# Skipping only the kustomize framework stops the hang. Checkov's other
+# frameworks (kubernetes, dockerfile, terraform, github_actions, ...) still run,
+# and the scan step's checkov fail_on is "none", so no finding was gating.
+skip-framework:
+  - kustomize
