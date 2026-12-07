@@ -4,7 +4,7 @@ metadata:
   name: galactic-controller
   labels:
     app.kubernetes.io/name: galactic-controller
-automountServiceAccountToken: false
+automountServiceAccountToken: true
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -31,7 +31,7 @@ spec:
         app.kubernetes.io/name: galactic-controller
     spec:
       serviceAccountName: galactic-controller
-      automountServiceAccountToken: false
+      automountServiceAccountToken: true
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -44,6 +44,14 @@ spec:
         - name: galactic-controller
           image: registry.ankra.cloud/org-ebd4ef7e-c8d3-408e-b539-7a6443df77a0/galactic/galactic-controller:${{ ankra.image_tag }}
           imagePullPolicy: IfNotPresent
+          # The cell role is the one that runs standalone on a single cluster;
+          # the fabric role needs a federation hub and an IPAM cluster.
+          # Health moves to 8080 because Ankra rewrites every declared
+          # containerPort to target_port (8080); metrics (9184) and the
+          # webhook (9443) stay undeclared.
+          args:
+            - --role=cell
+            - --health-probe-bind-address=:8080
           securityContext:
             readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
@@ -59,24 +67,34 @@ spec:
           env:
             - name: ANKRA_RELEASE
               value: "${{ ankra.image_tag }}"
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: webhook-certs
+              mountPath: /tmp/k8s-webhook-server/serving-certs
+              readOnly: true
           startupProbe:
-            tcpSocket:
-              port: http
+            httpGet:
+              path: /healthz
+              port: 8080
             failureThreshold: 30
             periodSeconds: 2
             timeoutSeconds: 3
           livenessProbe:
-            tcpSocket:
-              port: http
+            httpGet:
+              path: /healthz
+              port: 8080
             failureThreshold: 5
             periodSeconds: 10
             timeoutSeconds: 3
           readinessProbe:
-            tcpSocket:
-              port: http
+            httpGet:
+              path: /readyz
+              port: 8080
             periodSeconds: 5
             timeoutSeconds: 3
           resources:
@@ -88,3 +106,6 @@ spec:
       volumes:
         - name: tmp
           emptyDir: {}
+        - name: webhook-certs
+          secret:
+            secretName: galactic-controller-webhook-tls

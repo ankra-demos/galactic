@@ -1,0 +1,29 @@
+# The controller-runtime webhook server will not start without tls.crt and
+# tls.key, and /readyz waits for it. No webhook configuration is installed on
+# the playground (the TrafficPolicy and pod webhooks fail closed), so nothing
+# calls it: a self-signed certificate from the cluster's cert-manager is enough.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: galactic-controller-selfsigned
+  labels:
+    app.kubernetes.io/name: galactic-controller
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: galactic-controller-webhook
+  labels:
+    app.kubernetes.io/name: galactic-controller
+spec:
+  secretName: galactic-controller-webhook-tls
+  privateKey:
+    rotationPolicy: Always
+  dnsNames:
+    - galactic-controller.datum.svc
+    - galactic-controller.datum.svc.cluster.local
+  issuerRef:
+    kind: Issuer
+    name: galactic-controller-selfsigned
