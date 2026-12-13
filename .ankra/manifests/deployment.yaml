@@ -51,6 +51,7 @@ spec:
           # webhook (9443) stay undeclared.
           args:
             - --role=cell
+            - --leader-elect=false
             - --health-probe-bind-address=:8080
           securityContext:
             readOnlyRootFilesystem: true
